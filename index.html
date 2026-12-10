@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Trạm Wi-Fi, Đồng Hồ & Camera v7</title>
+    <style>
+        :root {
+            --bg: #0b1120;
+            --card: #1e293b;
+            --input-bg: #0f172a;
+            --primary: #38bdf8;
+            --primary-dark: #0284c7;
+            --green: #10b981;
+            --red: #ef4444;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+        }
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .container {
+            width: 100%;
+            max-width: 480px;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 16px;
+        }
+        .header h1 {
+            font-size: 21px;
+            color: var(--primary);
+            margin-bottom: 4px;
+        }
+        .header p {
+            font-size: 12px;
+            color: var(--muted);
+        }
+
+        .card {
+            background: var(--card);
+            border: 1px solid #334155;
+            border-radius: 16px;
+            padding: 16px;
+            margin-bottom: 16px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.35);
+        }
+        .card-title {
+            font-size: 14px;
+            font-weight: bold;
+            color: var(--primary);
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        /* Đồng hồ & Trạng thái mạng */
+        .clock-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--input-bg);
+            padding: 12px 14px;
+            border-radius: 12px;
+            border: 1px solid #334155;
+            margin-bottom: 10px;
+        }
+        .clock-label {
+            font-size: 10px;
+            color: var(--muted);
+            text-transform: uppercase;
+        }
+        .clock-time {
+            font-size: 21px;
+            font-weight: 800;
+            color: var(--primary);
+            font-family: monospace;
+        }
+        .clock-date {
+            font-size: 12px;
+            color: #cbd5e1;
+            text-align: right;
+        }
+        .net-bar {
+            background: var(--input-bg);
+            border: 1px solid #334155;
+            border-radius: 10px;
+            padding: 10px 12px;
+            font-size: 12px;
+            color: #e2e8f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .btn-refresh {
+            background: #334155;
+            color: var(--primary);
+            border: 1px solid var(--primary);
+            padding: 5px 10px;
+            border-radius: 7px;
+            font-size: 11px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        /* Camera */
+        .camera-wrapper {
+            position: relative;
+            width: 100%;
+            height: 230px;
+            background: #020617;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid #334155;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .hud-overlay {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            display: none;
+        }
+        .scan-line {
+            position: absolute;
+            width: 100%;
+            height: 2px;
+            background: rgba(16, 185, 129, 0.85);
+            box-shadow: 0 0 8px #10b981;
+            animation: scanMove 2.4s linear infinite;
+        }
+        @keyframes scanMove {
+            0% { top: 6%; }
+            50% { top: 94%; }
+            100% { top: 6%; }
+        }
+        .target-box {
+            position: absolute;
+            top: 20%; left: 20%; width: 60%; height: 60%;
+            border: 2px dashed rgba(56, 189, 248, 0.8);
+            border-radius: 8px;
+        }
+        .target-label {
+            position: absolute;
+            top: -19px; left: 0;
+            background: rgba(15, 23, 42, 0.9);
+            color: var(--primary);
+            font-size: 10px;
+            font-family: monospace;
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+        .hud-stats {
+            position: absolute;
+            bottom: 8px; left: 8px; right: 8px;
+            background: rgba(15, 23, 42, 0.88);
+            padding: 6px 10px;
+            border-radius: 8px;
+            font-size: 11px;
+            font-family: monospace;
+            color: #10b981;
+            display: flex;
+            justify-content: space-between;
+        }
+        .cam-controls {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        .btn-stop {
+            background: rgba(239, 68, 68, 0.2);
+            color: var(--red);
+            border: 1px solid var(--red);
+            padding: 10px;
+            border-radius: 10px;
+            font-weight: bold;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        /* Nhập liệu & Công tắc không mật khẩu */
+        .input-group {
+            margin-bottom: 12px;
+        }
+        label {
+            display: block;
+            font-size: 12px;
+            color: var(--muted);
+            margin-bottom: 5px;
+        }
+        input {
+            width: 100%;
+            padding: 11px 12px;
+            border-radius: 10px;
+            border: 1px solid #475569;
+            background: var(--input-bg);
+            color: white;
+            font-size: 14px;
+            outline: none;
+        }
+        input:focus {
+            border-color: var(--primary);
+        }
+        input:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .toggle-box {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--input-bg);
+            padding: 12px;
+            border-radius: 12px;
+            border: 1px solid #334155;
+            margin-bottom: 12px;
+        }
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 48px;
+            height: 26px;
+            flex-shrink: 0;
+        }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            inset: 0;
+            background-color: #475569;
+            transition: .25s;
+            border-radius: 26px;
+        }
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 18px; width: 18px;
+            left: 4px; bottom: 4px;
+            background-color: white;
+            transition: .25s;
+            border-radius: 50%;
+        }
+        input:checked + .slider { background-color: var(--green); }
+        input:checked + .slider:before { transform: translateX(22px); }
+
+        .btn-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 6px;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+            color: #0f172a;
+            border: none;
+            padding: 11px;
+            border-radius: 10px;
+            font-weight: bold;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .btn-save {
+            background: linear-gradient(135deg, #059669, var(--green));
+            color: white;
+            border: none;
+            padding: 11px;
+            border-radius: 10px;
+            font-weight: bold;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .btn-primary:active, .btn-save:active, .btn-stop:active {
+            transform: scale(0.98);
+        }
+
+        /* Kết quả mã hóa & Mã khối */
+        .output-box {
+            margin-top: 14px;
+            padding-top: 14px;
+            border-top: 1px dashed #475569;
+            display: none;
+            text-align: center;
+        }
+        .status-pill {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        .pill-open {
+            background: rgba(16, 185, 129, 0.18);
+            color: var(--green);
+            border: 1px solid var(--green);
+        }
+        .pill-locked {
+            background: rgba(56, 189, 248, 0.18);
+            color: var(--primary);
+            border: 1px solid var(--primary);
+        }
+        .matrix-box {
+            background: white;
+            padding: 10px;
+            border-radius: 12px;
+            display: inline-block;
+            margin-bottom: 10px;
+        }
+        .cipher-box {
+            background: var(--input-bg);
+            padding: 10px 12px;
+            border-radius: 10px;
+            font-family: monospace;
+            font-size: 11px;
+            color: #fbbf24;
+            word-break: break-all;
+            border: 1px solid #475569;
+            text-align: left;
+            line-height: 1.5;
+            margin-bottom: 10px;
+        }
+        .btn-copy {
+            background: #334155;
+            color: white;
+            border: none;
+            padding: 7px 14px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        /* Sổ lưu trữ */
+        .saved-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .saved-item {
+            background: var(--input-bg);
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 11px 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .saved-info h4 {
+            font-size: 14px;
+            color: #f8fafc;
+            margin-bottom: 2px;
+        }
+        .saved-info span {
+            font-size: 11px;
+            color: var(--muted);
+            font-family: monospace;
+        }
+        .saved-actions {
+            display: flex;
+            gap: 6px;
+        }
+        .btn-mini {
+            padding: 6px 10px;
+            border-radius: 8px;
+            border: none;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .btn-open {
+            background: var(--primary);
+            color: #0f172a;
+        }
+        .btn-del {
+            background: rgba(239, 68, 68, 0.2);
+            color: var(--red);
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>Trạm Wi-Fi, Đồng Hồ & Camera</h1>
+        <p>Giữ khung quét Camera • Mã hóa Wi-Fi & đồng hồ thời gian thực</p>
+    </div>
+
+    <!-- 1. ĐỒNG HỒ & TRẠNG THÁI MẠNG -->
+    <div class="card">
+        <div class="card-title">
+            <span>1. Thời Gian & Trạng Thái Mạng</span>
+        </div>
+        <div class="clock-bar">
+            <div>
+                <div class="clock-label">Giờ hiện tại</div>
+                <div class="clock-time" id="liveClock">--:--:--</div>
+            </div>
+            <div class="clock-date" id="liveDate">Đang tải...</div>
+        </div>
+        <div class="net-bar">
+            <span id="netStatusText">Đang kiểm tra kết nối...</span>
+            <button class="btn-refresh" onclick="updateNetworkInfo()">Kiểm tra lại</button>
+        </div>
+    </div>
+
+    <!-- 2. CAMERA QUÉT KHUNG HÌNH -->
+    <div class="card">
+        <div class="card-title">
+            <span>2. Camera Quét Khung Hình</span>
+        </div>
+        <div class="camera-wrapper">
+            <span id="camPlaceholder" style="color: #94a3b8; font-size: 12px; padding: 0 12px; text-align: center;">
+                Camera đang tắt. Bấm "Bật Camera" để mở khung quét.
+            </span>
+            <video id="videoFeed" autoplay playsinline muted style="display: none;"></video>
+            <canvas id="motionCanvas" width="160" height="120" style="display: none;"></canvas>
+
+            <div class="hud-overlay" id="hudOverlay">
+                <div class="scan-line"></div>
+                <div class="target-box" id="targetBox">
+                    <span class="target-label" id="targetLabel">QUÉT KHUNG HÌNH</span>
+                </div>
+                <div class="hud-stats">
+                    <span id="motionLevel">Biến động: 0%</span>
+                    <span id="objectEstimate">Vùng mục tiêu: 0</span>
+                </div>
+            </div>
+        </div>
+        <div class="cam-controls">
+            <button class="btn-primary" onclick="startCamera()">Bật Camera</button>
+            <button class="btn-stop" onclick="stopCamera()">Tắt Camera</button>
+        </div>
+    </div>
+
+    <!-- 3. MÃ HÓA WI-FI & CHẾ ĐỘ KHÔNG MẬT KHẨU -->
+    <div class="card">
+        <div class="card-title">
+            <span>3. Mã Hóa & Chia Sẻ Wi-Fi</span>
+        </div>
+
+        <div class="input-group">
+            <label>Tên mạng Wi-Fi (SSID)</label>
+            <input type="text" id="ssid" placeholder="Nhập tên mạng Wi-Fi...">
+        </div>
+
+        <div class="toggle-box">
+            <div>
+                <div style="font-size: 13px; font-weight: bold;">Mã hóa bỏ mật khẩu (Mạng Mở)</div>
+                <div style="font-size: 11px; color: var(--muted);">Bật lên để tự động tạo cấu hình không cần mật khẩu</div>
+            </div>
+            <label class="switch">
+                <input type="checkbox" id="noPassToggle" onchange="toggleNoPassMode()">
+                <span class="slider"></span>
+            </label>
+        </div>
+
+        <div class="input-group">
+            <label>Mật khẩu Wi-Fi</label>
+            <input type="text" id="password" placeholder="Nhập mật khẩu Wi-Fi...">
+        </div>
+
+        <div class="btn-row">
+            <button class="btn-primary" onclick="processWiFi(false)">Mã Hóa Ngay</button>
+            <button class="btn-save" onclick="processWiFi(true)">Mã Hóa & Lưu Sổ</button>
+        </div>
+
+        <div class="output-box" id="outputBox">
+            <div id="modeBadge" class="status-pill pill-locked">Có mật khẩu</div><br>
+            <div class="matrix-box">
+                <canvas id="matrixCanvas" width="150" height="150"></canvas>
+            </div>
+            <div class="cipher-box" id="cipherOutput"></div>
+            <button class="btn-copy" onclick="copyCipher()">Sao chép chuỗi mã hóa</button>
+        </div>
+    </div>
+
+    <!-- 4. SỔ LƯU TRỮ -->
+    <div class="card">
+        <div class="card-title">
+            <span>4. Sổ Wi-Fi Đã Lưu (<span id="savedCount">0</span>)</span>
+        </div>
+        <div class="saved-list" id="savedList"></div>
+    </div>
+</div>
+
+<script>
+    function updateClock() {
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+        const ss = String(now.getSeconds()).padStart(2, '0');
+        document.getElementById('liveClock').innerText = `${hh}:${mm}:${ss}`;
+
+        const days = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+        const dd = String(now.getDate()).padStart(2, '0');
+        const mo = String(now.getMonth() + 1).padStart(2, '0');
+        const yyyy = now.getFullYear();
+        document.getElementById('liveDate').innerText = `${days[now.getDay()]}, ${dd}/${mo}/${yyyy}`;
+    }
+
+    function updateNetworkInfo() {
+        const el = document.getElementById('netStatusText');
+        const online = navigator.onLine;
+        const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+        let text = online ? "● Đang có kết nối mạng" : "● Đang ngoại tuyến (Offline)";
+        if (conn) {
+            const type = conn.effectiveType ? conn.effectiveType.toUpperCase() : '';
+            const dl = (typeof conn.downlink === 'number') ? ` • ~${conn.downlink} Mbps` : '';
+            if (type) text += ` (${type}${dl})`;
+        }
+        el.innerText = text;
+        el.style.color = online ? "#10b981" : "#ef4444";
+    }
+
+    let camStream = null;
+    let motionTimer = null;
+    let prevData = null;
+
+    async function startCamera() {
+        const video = document.getElementById('videoFeed');
+        const holder = document.getElementById('camPlaceholder');
+        const hud = document.getElementById('hudOverlay');
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            holder.innerText = "❌ Trình duyệt hoặc đường dẫn hiện tại không hỗ trợ mở Camera (cần https:// hoặc localhost).";
+            return;
+        }
+
+        holder.innerText = "⏳ Đang mở Camera...";
+
+        try {
+            camStream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: { ideal: "environment" } },
+                audio: false
+            });
+            video.srcObject = camStream;
+            video.style.display = 'block';
+            holder.style.display = 'none';
+            hud.style.display = 'block';
+            runMotionLoop();
+        } catch (err) {
+            video.style.display = 'none';
+            hud.style.display = 'none';
+            holder.style.display = 'block';
+            holder.innerHTML = `❌ Không mở được Camera (${err.name || 'Lỗi truy cập'}).<br>Hãy kiểm tra quyền Camera của trình duyệt và mở qua https:// nếu cần.`;
+        }
+    }
+
+    function stopCamera() {
+        if (camStream) {
+            camStream.getTracks().forEach(t => t.stop());
+            camStream = null;
+        }
+        if (motionTimer) {
+            clearInterval(motionTimer);
+            motionTimer = null;
+        }
+        prevData = null;
+        document.getElementById('videoFeed').style.display = 'none';
+        document.getElementById('hudOverlay').style.display = 'none';
+        const holder = document.getElementById('camPlaceholder');
+        holder.style.display = 'block';
+        holder.innerText = "Camera đã tắt.";
+    }
+
+    function runMotionLoop() {
+        const video = document.getElementById('videoFeed');
+        const canvas = document.getElementById('motionCanvas');
+        const ctx = canvas.getContext('2d');
+
+        motionTimer = setInterval(() => {
+            if (!camStream || video.readyState < 2) return;
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const frame = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+
+            if (prevData) {
+                let diffCount = 0;
+                const total = canvas.width * canvas.height;
+                for (let i = 0; i < frame.length; i += 4) {
+                    const d = Math.abs(frame[i] - prevData[i]) +
+                              Math.abs(frame[i+1] - prevData[i+1]) +
+                              Math.abs(frame[i+2] - prevData[i+2]);
+                    if (d > 75) diffCount++;
+                }
+                const pct = Math.min(100, Math.round((diffCount / total) * 100 * 3));
+                document.getElementById('motionLevel').innerText = `Biến động: ${pct}%`;
+
+                const box = document.getElementById('targetBox');
+                const lbl = document.getElementById('targetLabel');
+                const est = document.getElementById('objectEstimate');
+
+                if (pct > 15) {
+                    box.style.borderColor = "#10b981";
+                    lbl.innerText = "CÓ CHUYỂN ĐỘNG";
+                    lbl.style.color = "#10b981";
+                    est.innerText = pct > 45 ? "Vùng mục tiêu: Nhiều" : "Vùng mục tiêu: 1+";
+                } else {
+                    box.style.borderColor = "rgba(56, 189, 248, 0.8)";
+                    lbl.innerText = "QUÉT KHUNG HÌNH";
+                    lbl.style.color = "#38bdf8";
+                    est.innerText = "Vùng mục tiêu: 0";
+                }
+            }
+            prevData = new Uint8ClampedArray(frame);
+        }, 300);
+    }
+
+    function toggleNoPassMode() {
+        const isNoPass = document.getElementById('noPassToggle').checked;
+        const passInput = document.getElementById('password');
+        passInput.disabled = isNoPass;
+        passInput.placeholder = isNoPass ? "Đã bật chế độ không cần mật khẩu" : "Nhập mật khẩu Wi-Fi...";
+        if (document.getElementById('ssid').value.trim()) {
+            processWiFi(false);
+        }
+    }
+
+    function drawMatrix(seed) {
+        const canvas = document.getElementById('matrixCanvas');
+        const ctx = canvas.getContext('2d');
+        const size = 150;
+        const cells = 15;
+        const cell = size / cells;
+
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, size, size);
+
+        let hash = 2166136261;
+        for (let i = 0; i < seed.length; i++) {
+            hash ^= seed.charCodeAt(i);
+            hash = Math.imul(hash, 16777619);
+        }
+
+        ctx.fillStyle = "#0f172a";
+        for (let r = 0; r < cells; r++) {
+            for (let c = 0; c < cells; c++) {
+                const topLeft = r < 4 && c < 4;
+                const topRight = r < 4 && c >= cells - 4;
+                const botLeft = r >= cells - 4 && c < 4;
+
+                if (topLeft || topRight || botLeft) {
+                    const edge = (r === 0 || r === 3 || c === 0 || c === 3 ||
+                                  (r < 4 && (c === cells - 4 || c === cells - 1)) ||
+                                  (r >= cells - 4 && (r === cells - 4 || r === cells - 1)));
+                    if (edge || ((r === 1 || r === 2) && (c === 1 || c === 2))) {
+                        ctx.fillRect(c * cell, r * cell, cell, cell);
+                    }
+                } else {
+                    hash ^= (r * 31 + c * 17 + seed.charCodeAt((r + c) % seed.length));
+                    hash = Math.imul(hash, 16777619);
+                    if ((hash >>> 0) % 2 === 0) {
+                        ctx.fillRect(c * cell, r * cell, cell, cell);
+                    }
+                }
+            }
+        }
+    }
+
+    function processWiFi(saveToBook) {
+        const ssid = document.getElementById('ssid').value.trim();
+        const isNoPass = document.getElementById('noPassToggle').checked;
+        const password = isNoPass ? '' : document.getElementById('password').value.trim();
+
+        if (!ssid) {
+            alert("Vui lòng nhập Tên mạng Wi-Fi!");
+            return;
+        }
+
+        const rawWifi = isNoPass ? `WIFI:T:nopass;S:${ssid};;` : `WIFI:T:WPA;S:${ssid};P:${password};;`;
+        const encoded = btoa(unescape(encodeURIComponent(rawWifi)));
+
+        const badge = document.getElementById('modeBadge');
+        if (isNoPass) {
+            badge.innerText = "🔓 Đã mã hóa bỏ mật khẩu (Mạng Mở)";
+            badge.className = "status-pill pill-open";
+        } else {
+            badge.innerText = "🔒 Đã mã hóa có mật khẩu";
+            badge.className = "status-pill pill-locked";
+        }
+
+        drawMatrix(rawWifi);
+        document.getElementById('cipherOutput').innerText =
+            `CẤU HÌNH: ${rawWifi}
+MÃ HÓA: ${encoded}`;
+        document.getElementById('outputBox').style.display = 'block';
+
+        if (saveToBook) {
+            saveEntry(ssid, password, isNoPass, encoded);
+        }
+    }
+
+    function saveEntry(ssid, password, isNoPass, encoded) {
+        let book = JSON.parse(localStorage.getItem('wifi_v7_book') || '[]');
+        const encodedPass = btoa(unescape(encodeURIComponent(password)));
+        const idx = book.findIndex(item => item.ssid === ssid);
+        const entry = { ssid, encodedPass, isNoPass, encoded };
+        if (idx > -1) book[idx] = entry;
+        else book.unshift(entry);
+        localStorage.setItem('wifi_v7_book', JSON.stringify(book));
+        renderBook();
+    }
+
+    function renderBook() {
+        const book = JSON.parse(localStorage.getItem('wifi_v7_book') || '[]');
+        const listEl = document.getElementById('savedList');
+        document.getElementById('savedCount').innerText = book.length;
+
+        if (book.length === 0) {
+            listEl.innerHTML = `<div style="text-align: center; color: #64748b; font-size: 12px; padding: 10px;">Chưa có Wi-Fi nào được lưu.</div>`;
+            return;
+        }
+
+        listEl.innerHTML = '';
+        book.forEach((item, index) => {
+            const div = document.createElement('div');
+            div.className = 'saved-item';
+            const sub = item.isNoPass ? '🔓 Không mật khẩu' : `🔒 Mã hóa: ${item.encoded.substring(0, 14)}...`;
+            div.innerHTML = `
+                <div class="saved-info">
+                    <h4>${item.ssid}</h4>
+                    <span>${sub}</span>
+                </div>
+                <div class="saved-actions">
+                    <button class="btn-mini btn-open" onclick="loadEntry(${index})">Mở</button>
+                    <button class="btn-mini btn-del" onclick="deleteEntry(${index})">Xóa</button>
+                </div>
+            `;
+            listEl.appendChild(div);
+        });
+    }
+
+    function loadEntry(index) {
+        const book = JSON.parse(localStorage.getItem('wifi_v7_book') || '[]');
+        const item = book[index];
+        if (!item) return;
+
+        document.getElementById('ssid').value = item.ssid;
+        document.getElementById('noPassToggle').checked = item.isNoPass;
+        document.getElementById('password').value = decodeURIComponent(escape(atob(item.encodedPass)));
+        toggleNoPassMode();
+        processWiFi(false);
+        window.scrollTo({ top: 120, behavior: 'smooth' });
+    }
+
+    function deleteEntry(index) {
+        let book = JSON.parse(localStorage.getItem('wifi_v7_book') || '[]');
+        book.splice(index, 1);
+        localStorage.setItem('wifi_v7_book', JSON.stringify(book));
+        renderBook();
+    }
+
+    function copyCipher() {
+        const text = document.getElementById('cipherOutput').innerText;
+        if (!text) return;
+        navigator.clipboard.writeText(text).then(() => alert("Đã sao chép chuỗi mã hóa!"));
+    }
+
+    window.onload = function() {
+        updateClock();
+        setInterval(updateClock, 1000);
+        updateNetworkInfo();
+        renderBook();
+    };
+</script>
+
+</body>
+</html>
